@@ -12,13 +12,25 @@ export function normalizeFrenchPhone(raw: string): string | null {
   return digits.replace(/(\d{2})(?=\d)/g, "$1 ");
 }
 
-export function extractPhones(html: string): string[] {
+function decodeEntities(html: string): string {
+  return html
+    .replace(/&#x([0-9a-f]+);/gi, (_, hex: string) => String.fromCharCode(parseInt(hex, 16)))
+    .replace(/&#(\d+);/g, (_, dec: string) => String.fromCharCode(Number(dec)))
+    .replace(/&plus;/gi, "+")
+    .replace(/&nbsp;/gi, " ");
+}
+
+export function extractPhones(rawHtml: string): string[] {
+  const html = decodeEntities(rawHtml);
   const out: string[] = [];
   const push = (raw: string) => {
     const phone = normalizeFrenchPhone(raw);
     if (phone && !out.includes(phone)) out.push(phone);
   };
-  for (const match of html.matchAll(/href\s*=\s*["']tel:([^"']+)["']/gi)) push(decodeURIComponent(match[1] ?? ""));
+  for (const match of html.matchAll(/href\s*=\s*["']tel:([^"']+)["']/gi)) {
+    const raw = match[1] ?? "";
+    try { push(decodeURIComponent(raw)); } catch { push(raw); }
+  }
   const text = html.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, " ").replace(/<[^>]+>/g, " ").replace(/&nbsp;|&#160;/g, " ");
   for (const match of text.matchAll(PHONE_RE)) push(match[0]);
   return out;

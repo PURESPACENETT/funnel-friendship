@@ -8,6 +8,7 @@ import {
   Loader2,
   Mail,
   MapPin,
+  Phone,
   Search,
   Send,
   Sparkles,
@@ -660,7 +661,9 @@ function ProspectingPage() {
                     {[
                       labelOf(SECTORS, prospect.sector),
                       prospect.city,
-                      prospect.email ?? prospect.phone ?? "coordonnées à compléter",
+                      prospect.email,
+                      prospect.phone,
+                      prospect.email || prospect.phone ? null : "coordonnées à compléter",
                     ]
                       .filter(Boolean)
                       .join(" · ")}
@@ -709,6 +712,18 @@ function ProspectingPage() {
                         Voir son profil
                       </a>
                     ) : null}
+                  </div>
+                ) : null}
+
+                {selected.phone ? (
+                  <div className="flex items-center justify-between gap-2 rounded-lg border border-border p-3 text-sm">
+                    <span className="min-w-0 truncate font-500">{selected.phone}</span>
+                    <Button size="sm" variant="outline" asChild>
+                      <a href={"tel:" + selected.phone.replace(/[^\d+]/g, "")}>
+                        <Phone className="size-4" />
+                        Appeler
+                      </a>
+                    </Button>
                   </div>
                 ) : null}
 
