@@ -792,13 +792,13 @@ function ProspectingPage() {
                   <Button
                     variant="secondary"
                     onClick={() => saveMutation.mutate(selected.id)}
-                    disabled={saveMutation.isPending || selectedProposal === null || subject.length < 3 || body.length < 20}
+                    disabled={saveMutation.isPending || subject.length < 3 || body.length < 20}
                   >
                     Enregistrer
                   </Button>
                   <Button
                     onClick={() => sendMutation.mutate(selected.id)}
-                    disabled={sendMutation.isPending || !email || selectedProposal === null || subject.length < 3 || body.length < 20}
+                    disabled={sendMutation.isPending || !email || subject.length < 3 || body.length < 20}
                   >
                     {sendMutation.isPending ? (
                       <Loader2 className="size-4 animate-spin" />

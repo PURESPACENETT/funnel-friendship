@@ -106,7 +106,7 @@ export const listTodayProspectTasks = createServerFn({ method: "GET" })
       const { data, error } = await context.supabase
         .from("prospect_tasks")
         .select("id,prospect_id,title,task_type,due_at,priority,completed_at")
-        .is("completed_at", null)
+        .or(`completed_at.is.null,completed_at.gte.${start.toISOString()}`)
         .lt("due_at", end.toISOString())
         .order("due_at", { ascending: true, nullsFirst: false })
         .range(from, from + PAGE_SIZE - 1);
