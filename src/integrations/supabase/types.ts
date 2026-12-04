@@ -10,7 +10,7 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "14.5"
+    PostgrestVersion: "14.17"
   }
   public: {
     Tables: {
@@ -29,6 +29,7 @@ export type Database = {
           status: Database["public"]["Enums"]["prospect_status"]
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           city?: string | null
           company?: string | null
@@ -61,33 +62,34 @@ export type Database = {
       }
       pricing_settings: {
         Row: {
-          frequency_multipliers: Json
+          frequency_multipliers: NonNullable<Json>
           id: string
           min_price: number
           notify_email: string | null
-          property_rates: Json
+          property_rates: NonNullable<Json>
           range_spread: number
-          service_surcharges: Json
+          service_surcharges: NonNullable<Json>
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
-          frequency_multipliers?: Json
+          frequency_multipliers?: NonNullable<Json>
           id?: string
           min_price?: number
           notify_email?: string | null
-          property_rates?: Json
+          property_rates?: NonNullable<Json>
           range_spread?: number
-          service_surcharges?: Json
+          service_surcharges?: NonNullable<Json>
           updated_at?: string
         }
         Update: {
-          frequency_multipliers?: Json
+          frequency_multipliers?: NonNullable<Json>
           id?: string
           min_price?: number
           notify_email?: string | null
-          property_rates?: Json
+          property_rates?: NonNullable<Json>
           range_spread?: number
-          service_surcharges?: Json
+          service_surcharges?: NonNullable<Json>
           updated_at?: string
         }
         Relationships: []
@@ -100,11 +102,12 @@ export type Database = {
           created_by: string | null
           dedupe_key: string | null
           id: string
-          metadata: Json
+          metadata: NonNullable<Json>
           occurred_at: string
           prospect_id: string
           title: string
         }
+        ComputedFields: never
         Insert: {
           activity_type: Database["public"]["Enums"]["prospect_activity_type"]
           body?: string | null
@@ -112,7 +115,7 @@ export type Database = {
           created_by?: string | null
           dedupe_key?: string | null
           id?: string
-          metadata?: Json
+          metadata?: NonNullable<Json>
           occurred_at?: string
           prospect_id: string
           title: string
@@ -124,7 +127,7 @@ export type Database = {
           created_by?: string | null
           dedupe_key?: string | null
           id?: string
-          metadata?: Json
+          metadata?: NonNullable<Json>
           occurred_at?: string
           prospect_id?: string
           title?: string
@@ -152,6 +155,7 @@ export type Database = {
           radius_km: number
           sector: string
         }
+        ComputedFields: never
         Insert: {
           area: string
           center_lat?: number | null
@@ -191,6 +195,7 @@ export type Database = {
           title: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           completed_at?: string | null
           created_at?: string
@@ -251,7 +256,6 @@ export type Database = {
           outreach_body: string | null
           outreach_generated_at: string | null
           outreach_sent_at: string | null
-          outreach_send_lock_at: string | null
           outreach_subject: string | null
           phone: string | null
           postal_code: string | null
@@ -264,6 +268,7 @@ export type Database = {
           updated_at: string
           website: string | null
         }
+        ComputedFields: never
         Insert: {
           address?: string | null
           city?: string | null
@@ -289,7 +294,6 @@ export type Database = {
           outreach_body?: string | null
           outreach_generated_at?: string | null
           outreach_sent_at?: string | null
-          outreach_send_lock_at?: string | null
           outreach_subject?: string | null
           phone?: string | null
           postal_code?: string | null
@@ -327,7 +331,6 @@ export type Database = {
           outreach_body?: string | null
           outreach_generated_at?: string | null
           outreach_sent_at?: string | null
-          outreach_send_lock_at?: string | null
           outreach_subject?: string | null
           phone?: string | null
           postal_code?: string | null
@@ -375,6 +378,7 @@ export type Database = {
           surface_m2: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           ai_generated_at?: string | null
           ai_key_points?: string[]
@@ -449,6 +453,7 @@ export type Database = {
           id: string
           request_id: string
         }
+        ComputedFields: never
         Insert: {
           author_id: string
           body: string
@@ -480,6 +485,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
