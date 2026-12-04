@@ -1,7 +1,7 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
 import { draftOutreachEmail } from "./prospect-ai.server";
-import { scanWebsiteForEmails } from "./prospect-email.server";
+import { scanWebsiteForContacts } from "./prospect-email.server";
 import { searchLocalBusinesses } from "./prospect-search.server";
 import { scoreProspect } from "./prospects-shared";
 import { sendTemplateEmail } from "./email-templates/send-email";
@@ -164,7 +164,8 @@ async function prepareRows(rows: any[]): Promise<number> {
 
   for (const row of rows) {
     try {
-      const emails = row.website ? await scanWebsiteForEmails(row.website).catch(() => []) : [];
+      const scan = row.website ? await scanWebsiteForContacts(row.website).catch(() => ({ emails: [] as string[], phones: [] as string[] })) : { emails: [] as string[], phones: [] as string[] };
+      const emails = scan.emails;
       const draft = await draftOutreachEmail({
         companyName: row.company_name,
         sector: row.sector,
@@ -182,6 +183,7 @@ async function prepareRows(rows: any[]): Promise<number> {
         .from("prospects")
         .update({
           ...(emails[0] ? { email: emails[0] } : {}),
+          ...(!row.phone && scan.phones[0] ? { phone: scan.phones[0] } : {}),
           found_emails: emails,
           ...(safeDraft
             ? {

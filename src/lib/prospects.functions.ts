@@ -90,13 +90,15 @@ async function autoPrepare(
   supabase: { from: (table: string) => any },
   rows: FreshProspect[],
 ): Promise<number> {
-  const [{ scanWebsiteForEmails, findContactViaClay, clayConfigured }, { draftOutreachEmail }] =
+  const [{ scanWebsiteForContacts, findContactViaClay, clayConfigured }, { draftOutreachEmail }] =
     await Promise.all([import("./prospect-email.server"), import("./prospect-ai.server")]);
 
   const results = await Promise.allSettled(
     rows.slice(0, AUTO_PREPARE_LIMIT).map(async (row) => {
-      const emails = row.website ? await scanWebsiteForEmails(row.website).catch(() => []) : [];
+      const scan = row.website ? await scanWebsiteForContacts(row.website).catch(() => ({ emails: [], phones: [] })) : { emails: [], phones: [] };
+      const emails = scan.emails;
       const email = emails[0] ?? null;
+      const foundPhone = !row.phone ? scan.phones[0] ?? null : null;
 
       let contact: Awaited<ReturnType<typeof findContactViaClay>> = null;
       if (clayConfigured()) {
@@ -125,6 +127,7 @@ async function autoPrepare(
         .from("prospects")
         .update({
           ...(email ? { email } : {}),
+          ...(foundPhone ? { phone: foundPhone } : {}),
           found_emails: emails,
           ...(contact
             ? {
@@ -572,19 +575,21 @@ export const scanProspectWebsite = createServerFn({ method: "POST" })
     if (!row.website)
       throw new Error("Cette entreprise n'a pas de site web enregistré.");
 
-    const { scanWebsiteForEmails } = await import("./prospect-email.server");
-    const emails = await scanWebsiteForEmails(row.website);
+    const { scanWebsiteForContacts } = await import("./prospect-email.server");
+    const { emails, phones } = await scanWebsiteForContacts(row.website);
 
     const email = row.email ?? emails[0] ?? null;
+    const phone = row.phone ?? phones[0] ?? null;
     const { error } = await context.supabase
       .from("prospects")
       .update({
         found_emails: emails,
         email,
+        phone,
         score: scoreProspect({
           postalCode: row.postal_code,
           website: row.website,
-          phone: row.phone,
+          phone,
           email,
           reviewsCount: row.reviews_count,
           sector: row.sector,
@@ -593,7 +598,7 @@ export const scanProspectWebsite = createServerFn({ method: "POST" })
       .eq("id", data.id);
     if (error) throw new Error(error.message);
 
-    return { emails, email };
+    return { emails, email, phone, phones };
   });
 
 /** Looks for a professional email on the website, and the contact to address via Clay. */
@@ -609,13 +614,14 @@ export const findProspectEmail = createServerFn({ method: "POST" })
     if (readError) throw new Error(readError.message);
     if (!row) throw new Error("Prospect introuvable");
 
-    const { scanWebsiteForEmails, findContactViaClay, clayConfigured } = await import(
+    const { scanWebsiteForContacts, findContactViaClay, clayConfigured } = await import(
       "./prospect-email.server"
     );
 
     let emails: string[] = [];
+    let phones: string[] = [];
     try {
-      emails = await scanWebsiteForEmails(row.website);
+      ({ emails, phones } = await scanWebsiteForContacts(row.website));
     } catch (error) {
       console.error("website email scan failed", error);
     }
@@ -633,11 +639,13 @@ export const findProspectEmail = createServerFn({ method: "POST" })
     }
 
     const email = emails[0] ?? row.email ?? null;
+    const phone = row.phone ?? phones[0] ?? null;
 
     const { error } = await context.supabase
       .from("prospects")
       .update({
         email,
+        phone,
         found_emails: emails.length > 0 ? emails : row.found_emails,
         ...(contact
           ? {
@@ -649,7 +657,7 @@ export const findProspectEmail = createServerFn({ method: "POST" })
         score: scoreProspect({
           postalCode: row.postal_code,
           website: row.website,
-          phone: row.phone,
+          phone,
           email,
           reviewsCount: row.reviews_count,
           sector: row.sector,
@@ -662,6 +670,8 @@ export const findProspectEmail = createServerFn({ method: "POST" })
       found: Boolean(email) as boolean,
       email,
       emails,
+      phone,
+      phones,
       contact,
     };
   });

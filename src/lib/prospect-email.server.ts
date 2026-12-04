@@ -1,3 +1,4 @@
+import { extractPhones } from "./prospect-phone";
 /**
  * Finds contact details for a prospect.
  * Step 1 — reads the company's own website (home, contact, legal, team pages) for public addresses,
@@ -223,11 +224,16 @@ function contactLinksFrom(html: string, origin: string): string[] {
 }
 
 /** Scans the company website and returns every usable public address, best first. */
-export async function scanWebsiteForEmails(
+export async function scanWebsiteForEmails(website: string | null | undefined): Promise<string[]> {
+  return (await scanWebsiteForContacts(website)).emails;
+}
+
+/** Scans the company website for public emails and French phone numbers. */
+export async function scanWebsiteForContacts(
   website: string | null | undefined,
-): Promise<string[]> {
+): Promise<{ emails: string[]; phones: string[] }> {
   const domain = domainOf(website);
-  if (!domain) return [];
+  if (!domain) return { emails: [], phones: [] };
 
   // Certains sites ne répondent que sur www, d'autres uniquement sans.
   const bases = [`https://${domain}`, `https://www.${domain}`];
@@ -246,7 +252,12 @@ export async function scanWebsiteForEmails(
     for (const email of emails) if (!collected.includes(email)) collected.push(email);
   };
 
+  const phones: string[] = [];
+  const pushPhones = (page: string) => {
+    for (const phone of extractPhones(page)) if (!phones.includes(phone)) phones.push(phone);
+  };
   push(cleanCandidates(home));
+  pushPhones(home);
 
   const discovered = home ? contactLinksFrom(home, origin) : [];
   const targets = [
@@ -259,11 +270,14 @@ export async function scanWebsiteForEmails(
     const batch = targets.slice(index, index + 4);
     const pages = await Promise.all(batch.map((url) => fetchText(url)));
     for (const page of pages) {
-      if (page) push(cleanCandidates(page));
+      if (page) {
+        push(cleanCandidates(page));
+        pushPhones(page);
+      }
     }
   }
 
-  return rank(collected, domain).slice(0, 10);
+  return { emails: rank(collected, domain).slice(0, 10), phones: phones.slice(0, 5) };
 }
 
 /** Convenience wrapper: the single best public address for this company. */

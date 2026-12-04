@@ -166,6 +166,7 @@ export function groupProspectsBySector<T extends { sector: string | null }>(pros
 }
 
 export function matchesProspectSector(sector: string | null, list: string) {
+  if (list.startsWith(FAMILY_PREFIX)) return sectorFamilyOf(sector) === list.slice(FAMILY_PREFIX.length);
   return list === "tous" || (sector?.trim() || "sans_metier") === list;
 }
 
@@ -281,4 +282,80 @@ export function parseAddress(address: string | null | undefined): {
   const match = address.match(/\b(\d{5})\s+([^,]+)/);
   if (!match) return { postalCode: null, city: null };
   return { postalCode: match[1] ?? null, city: (match[2] ?? "").trim() || null };
+}
+
+/** Broad activity sectors (NAF sections) grouping occupations so each sector can be followed on its own. */
+export const SECTOR_FAMILIES: Option[] = [
+  { value: "A", label: "Agriculture, sylviculture et pêche" },
+  { value: "B", label: "Industries extractives" },
+  { value: "C", label: "Industrie manufacturière" },
+  { value: "D", label: "Énergie" },
+  { value: "E", label: "Eau, assainissement et déchets" },
+  { value: "F", label: "Construction et BTP" },
+  { value: "G", label: "Commerce et réparation automobile" },
+  { value: "H", label: "Transports et entreposage" },
+  { value: "I", label: "Hébergement et restauration" },
+  { value: "J", label: "Information et communication" },
+  { value: "K", label: "Finance et assurance" },
+  { value: "L", label: "Immobilier" },
+  { value: "M", label: "Activités spécialisées, scientifiques et techniques" },
+  { value: "N", label: "Services administratifs et de soutien (dont propreté)" },
+  { value: "O", label: "Administration publique" },
+  { value: "P", label: "Enseignement" },
+  { value: "Q", label: "Santé humaine et action sociale" },
+  { value: "R", label: "Arts, spectacles et loisirs" },
+  { value: "S", label: "Autres services" },
+  { value: "T", label: "Ménages employeurs" },
+  { value: "U", label: "Organisations extraterritoriales" },
+];
+
+const DIVISION_SECTIONS: Array<[number, string]> = [
+  [3, "A"], [9, "B"], [33, "C"], [35, "D"], [39, "E"], [43, "F"], [47, "G"], [53, "H"], [56, "I"],
+  [63, "J"], [66, "K"], [68, "L"], [75, "M"], [82, "N"], [84, "O"], [85, "P"], [88, "Q"], [93, "R"],
+  [96, "S"], [98, "T"], [99, "U"],
+];
+
+const CURATED_FAMILIES: Record<string, string> = {
+  "syndic de copropriété": "L",
+  "cabinet de gestion immobilière": "L",
+  "bureaux et coworking": "L",
+  "agence immobilière": "L",
+  "clinique et cabinet médical": "Q",
+  "hôtel": "I",
+  "salle de sport": "R",
+  entreprise_nettoyage: "N",
+  societe_proprete: "N",
+  nettoyage_bureaux: "N",
+  nettoyage_industriel: "N",
+  nettoyage_chantier: "N",
+  nettoyage_vitres: "N",
+  proprete_services: "N",
+};
+
+export const FAMILY_PREFIX = "famille:";
+
+/** NAF section letter of a stored occupation, or "sans_secteur". */
+export function sectorFamilyOf(sector: string | null | undefined): string {
+  const value = sector?.trim();
+  if (!value) return "sans_secteur";
+  if (CURATED_FAMILIES[value]) return CURATED_FAMILIES[value]!;
+  const match = /^naf_(?:rev2|2025)_(\d{2})/.exec(value);
+  if (!match) return "sans_secteur";
+  const division = Number(match[1]);
+  return DIVISION_SECTIONS.find(([max]) => division <= max)?.[1] ?? "sans_secteur";
+}
+
+export function familyLabel(code: string) {
+  return code === "sans_secteur" ? "Secteur non renseigné" : labelOf(SECTOR_FAMILIES, code);
+}
+
+export function groupProspectsByFamily<T extends { sector: string | null }>(prospects: T[]) {
+  const groups = new Map<string, { value: string; label: string; prospects: T[] }>();
+  for (const prospect of prospects) {
+    const code = sectorFamilyOf(prospect.sector);
+    const group = groups.get(code) ?? { value: `${FAMILY_PREFIX}${code}`, label: familyLabel(code), prospects: [] };
+    group.prospects.push(prospect);
+    groups.set(code, group);
+  }
+  return [...groups.values()].sort((a, b) => b.prospects.length - a.prospects.length || a.label.localeCompare(b.label, "fr"));
 }
