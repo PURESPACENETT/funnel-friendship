@@ -9,6 +9,9 @@ import {
   scoreProspect,
   SECTORS,
   filterSectors,
+  groupProspectsBySector,
+  matchesProspectSector,
+  prospectImportSchema,
 } from "@/lib/prospects-shared";
 import nafSectors from "@/lib/naf-sectors.json";
 
@@ -34,6 +37,27 @@ describe("Imported NAF occupations", () => {
 });
 
 describe("CRM prospect rules", () => {
+  test("keeps saved prospects in distinct occupation lists without copying them", () => {
+    const records = [
+      { id: "a", sector: "hôtel" },
+      { id: "b", sector: "entreprise_nettoyage" },
+      { id: "c", sector: "hôtel" },
+      { id: "d", sector: null },
+    ];
+    const groups = groupProspectsBySector(records);
+    expect(groups).toHaveLength(3);
+    expect(groups.find((group) => group.value === "hôtel")?.prospects.map((p) => p.id)).toEqual(["a", "c"]);
+    expect(groups.find((group) => group.value === "sans_metier")?.prospects.map((p) => p.id)).toEqual(["d"]);
+    expect(records.filter((p) => matchesProspectSector(p.sector, "entreprise_nettoyage")).map((p) => p.id)).toEqual(["b"]);
+    expect(records.filter((p) => matchesProspectSector(p.sector, "tous"))).toHaveLength(4);
+  });
+
+  test("imports use a valid selected occupation while legacy imports remain accepted", () => {
+    expect(prospectImportSchema.parse({ text: "Entreprise;contact@example.test", sector: "hôtel" }).sector).toBe("hôtel");
+    expect(prospectImportSchema.safeParse({ text: "Entreprise;contact@example.test", sector: "inconnu" }).success).toBe(false);
+    expect(prospectImportSchema.safeParse({ text: "Entreprise;contact@example.test" }).success).toBe(true);
+  });
+
   test("covers every supported prospect status", () => {
     const pipelineStatuses = PIPELINE_COLUMNS.flatMap((column) => column.statuses);
     expect(new Set(pipelineStatuses)).toEqual(new Set(PROSPECT_STATUS_VALUES));

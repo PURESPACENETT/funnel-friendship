@@ -148,6 +148,31 @@ export function filterSectors(term: string) {
   });
 }
 
+/** Lists are derived from the persisted occupation, never copied prospect records. */
+export function groupProspectsBySector<T extends { sector: string | null }>(prospects: T[]) {
+  const groups = new Map<string, { value: string; label: string; prospects: T[] }>();
+  for (const prospect of prospects) {
+    const value = prospect.sector?.trim() || "sans_metier";
+    const group = groups.get(value) ?? {
+      value,
+      label: value === "sans_metier" ? "Métier non renseigné" : labelOf(SECTORS, value),
+      prospects: [],
+    };
+    group.prospects.push(prospect);
+    groups.set(value, group);
+  }
+  return [...groups.values()].sort((a, b) => a.label.localeCompare(b.label, "fr") || a.value.localeCompare(b.value));
+}
+
+export function matchesProspectSector(sector: string | null, list: string) {
+  return list === "tous" || (sector?.trim() || "sans_metier") === list;
+}
+
+export const prospectImportSchema = z.object({
+  text: z.string().trim().min(2).max(20000),
+  sector: z.string().trim().min(2).max(60).refine((value) => SECTORS.some((entry) => entry.value === value), "Métier inconnu").optional(),
+});
+
 /** Priority areas — Seine-Saint-Denis first, then Paris est and the rest of IDF. */
 export const AREAS: string[] = [
   "Le Pré-Saint-Gervais",

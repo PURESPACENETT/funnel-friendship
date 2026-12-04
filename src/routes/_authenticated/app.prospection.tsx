@@ -52,11 +52,13 @@ import {
   PROSPECT_STATUSES,
   SECTORS,
   filterSectors,
+  matchesProspectSector,
   labelOf,
   scoreLabel,
 } from "@/lib/prospects-shared";
 import { cn } from "@/lib/utils";
 import { ProspectCrm } from "@/components/prospect-crm";
+import { ProspectSectorLists } from "@/components/prospect-sector-lists";
 
 const ProspectMap = lazy(() => import("@/components/prospect-map"));
 
@@ -129,6 +131,7 @@ function ProspectingPage() {
 
   const [sector, setSector] = useState(SECTORS[0]?.value ?? "entreprise_nettoyage");
   const [sectorTerm, setSectorTerm] = useState("");
+  const [sectorList, setSectorList] = useState("tous");
   const matchingSectors = useMemo(() => filterSectors(sectorTerm), [sectorTerm]);
   const [area, setArea] = useState(AREAS[0] ?? "Pantin");
   const [radiusKm, setRadiusKm] = useState(DEFAULT_RADIUS_KM);
@@ -147,7 +150,10 @@ function ProspectingPage() {
 
   useEffect(() => setMounted(true), []);
 
-  const refresh = () => queryClient.invalidateQueries({ queryKey: ["prospects"] });
+  const refresh = () => Promise.all([
+    queryClient.invalidateQueries({ queryKey: ["prospects"] }),
+    queryClient.invalidateQueries({ queryKey: ["prospect-crm"] }),
+  ]);
 
   const prospects = (data?.prospects ?? []) as ProspectRow[];
   const searches = (data?.searches ?? []) as Array<{
@@ -167,6 +173,7 @@ function ProspectingPage() {
   const rows = useMemo(() => {
     const needle = term.trim().toLowerCase();
     return prospects.filter((p) => {
+      if (!matchesProspectSector(p.sector, sectorList)) return false;
       const matchStatus = filter === "tous" || p.status === filter;
       const matchTerm =
         !needle ||
@@ -175,7 +182,7 @@ function ProspectingPage() {
           .some((field) => String(field).toLowerCase().includes(needle));
       return matchStatus && matchTerm;
     });
-  }, [prospects, filter, term]);
+  }, [prospects, filter, term, sectorList]);
 
   const pins = useMemo(
     () =>
@@ -239,9 +246,12 @@ function ProspectingPage() {
   };
 
   const searchMutation = useMutation({
-    mutationFn: () => runSearch({ data: { sector, area, radiusKm } }),
+    mutationFn: async () => ({ ...await runSearch({ data: { sector, area, radiusKm } }), searchedSector: sector }),
     onSuccess: (result) => {
       setCenter(result.center);
+      setSectorList(result.searchedSector);
+      setFilter("tous");
+      setTerm("");
       toast.success(
         result.created > 0
           ? `${result.created} nouvelle(s) entreprise(s) ajoutée(s) sur ${result.found} trouvée(s)${
@@ -255,10 +265,13 @@ function ProspectingPage() {
   });
 
   const importMutation = useMutation({
-    mutationFn: () => runImport({ data: { text: importText } }),
+    mutationFn: async () => ({ ...await runImport({ data: { text: importText, sector } }), importedSector: sector }),
     onSuccess: (result) => {
       toast.success(`${result.created} entreprise(s) importée(s).`);
       setImportText("");
+      setSectorList(result.importedSector);
+      setFilter("tous");
+      setTerm("");
       void refresh();
     },
     onError: (error: Error) => toast.error(error.message),
@@ -386,8 +399,10 @@ function ProspectingPage() {
         </Button>
       </div>
 
+      <ProspectSectorLists prospects={prospects} value={sectorList} onChange={(value) => { setSectorList(value); setSelectedId(null); }} />
+
       {workspace === "crm" ? (
-        <ProspectCrm />
+        <ProspectCrm sectorFilter={sectorList} />
       ) : (
         <div className="space-y-6">
           <div className="grid gap-4 lg:grid-cols-2">
@@ -469,6 +484,7 @@ function ProspectingPage() {
             <CardTitle className="text-base">Importer une liste</CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
+            <p className="text-sm text-muted-foreground">Métier de l’import : {labelOf(SECTORS, sector)}</p>
             <Textarea
               rows={5}
               value={importText}
@@ -583,7 +599,7 @@ function ProspectingPage() {
               </div>
             ) : rows.length === 0 ? (
               <p className="py-8 text-center text-sm text-muted-foreground">
-                Aucun prospect pour l'instant. Lancez une recherche ci-dessus.
+                Aucun prospect dans cette liste avec ces filtres.
               </p>
             ) : (
               rows.map((prospect) => (

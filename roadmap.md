@@ -1,8 +1,8 @@
 # Roadmap
 
 ## Listes de prospects par métier
-- [ ] Tester une recherche réelle depuis l’espace connecté.
-- [ ] Afficher les listes distinctes par métier et vérifier leur conservation après rechargement.
+- [x] Tester une recherche réelle depuis l’espace connecté (agences immobilières à Pantin, 14 résultats déjà connus, aucun email envoyé).
+- [x] Afficher les listes distinctes par métier et vérifier leur conservation après rechargement et leur séparation dans la recherche et le CRM.
 
 - [x] Formulaire public de devis + page /merci
 - [x] Espace privé /app (dashboard, demandes, fiche, tarifs)

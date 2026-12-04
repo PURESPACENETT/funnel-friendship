@@ -9,6 +9,7 @@ import {
   labelOf,
   prospectPatchSchema,
   prospectSearchSchema,
+  prospectImportSchema,
   scoreProspect,
 } from "./prospects-shared";
 import { logProspectActivity } from "./prospect-activity.server";
@@ -477,9 +478,7 @@ export const sendOutreach = createServerFn({ method: "POST" })
 /** Imports a pasted list: one company per line — Nom; email; téléphone; ville */
 export const importProspects = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) =>
-    z.object({ text: z.string().trim().min(2).max(20000) }).parse(input),
-  )
+  .inputValidator((input: unknown) => prospectImportSchema.parse(input))
   .handler(async ({ data, context }) => {
     const rows = data.text
       .split(/\r?\n/)
@@ -542,10 +541,11 @@ export const importProspects = createServerFn({ method: "POST" })
           external_id: `import:${normalize(row.name)}|${normalize(row.city)}`.slice(0, 500),
           status: "a_contacter" as const,
           company_name: row.name.slice(0, 200),
+          sector: data.sector ?? null,
           email: row.email || null,
           phone: row.phone || null,
           city: row.city || null,
-          score: scoreProspect({ email: row.email, phone: row.phone }),
+          score: scoreProspect({ email: row.email, phone: row.phone, sector: data.sector ?? null }),
         })),
         { onConflict: "external_id", ignoreDuplicates: true },
       )

@@ -28,6 +28,7 @@ import {
   TASK_PRIORITIES,
   TASK_TYPES,
   labelOf,
+  matchesProspectSector,
   scoreLabel,
 } from "@/lib/prospects-shared";
 import { cn } from "@/lib/utils";
@@ -45,6 +46,7 @@ import { updateProspectStatus } from "@/lib/prospects.functions";
 
 type Prospect = {
   id: string;
+  sector: string | null;
   company_name: string;
   city: string | null;
   postal_code: string | null;
@@ -106,7 +108,7 @@ function isToday(value: string | null) {
   return parisDate.format(new Date(value)) === parisDate.format(new Date());
 }
 
-export function ProspectCrm() {
+export function ProspectCrm({ sectorFilter = "tous" }: { sectorFilter?: string }) {
   const queryClient = useQueryClient();
   const fetchCrm = useServerFn(listProspectCrm);
   const fetchDetail = useServerFn(getProspectCrmDetail);
@@ -146,6 +148,7 @@ export function ProspectCrm() {
     const needle = search.trim().toLowerCase();
     const score = Number(minScore);
     return prospects.filter((p) => {
+      if (!matchesProspectSector(p.sector, sectorFilter)) return false;
       if (statusFilter !== "tous" && p.status !== statusFilter) return false;
       if (opportunityFilter !== "tous" && p.opportunity_type !== opportunityFilter) return false;
       if ((p.score ?? 0) < score) return false;
@@ -161,7 +164,7 @@ export function ProspectCrm() {
       }
       return true;
     });
-  }, [prospects, statusFilter, opportunityFilter, minScore, emailFilter, search]);
+  }, [prospects, statusFilter, opportunityFilter, minScore, emailFilter, search, sectorFilter]);
 
   const dueTasks = tasks.filter((task) => !task.completed_at && (isToday(task.due_at) || isOverdue(task.due_at, task.completed_at)));
   const overdueTasks = dueTasks.filter((task) => isOverdue(task.due_at, task.completed_at));

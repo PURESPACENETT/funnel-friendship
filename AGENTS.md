@@ -10,3 +10,4 @@
 <!-- LOVABLE:END -->
 
 - Keep the imported NAF occupation catalog in a browser-safe data module merged into the shared prospect sectors; stable short IDs let long occupation names pass search validation and resolve to their full search phrase.
+- Derive occupation lists from persisted prospect sectors, sharing the exact sector filter across acquisition and CRM; imports inherit the selected search occupation so lists survive reloads without duplicate records.
