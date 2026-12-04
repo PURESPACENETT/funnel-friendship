@@ -1,5 +1,9 @@
 # Roadmap
 
+## Listes de prospects par métier
+- [ ] Tester une recherche réelle depuis l’espace connecté.
+- [ ] Afficher les listes distinctes par métier et vérifier leur conservation après rechargement.
+
 - [x] Formulaire public de devis + page /merci
 - [x] Espace privé /app (dashboard, demandes, fiche, tarifs)
 - [x] Emails automatiques (alerte + confirmation) via notify.purespacenett.com
