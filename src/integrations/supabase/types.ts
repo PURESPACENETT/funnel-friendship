@@ -255,6 +255,7 @@ export type Database = {
             | null
           outreach_body: string | null
           outreach_generated_at: string | null
+          outreach_send_lock_at: string | null
           outreach_sent_at: string | null
           outreach_subject: string | null
           phone: string | null
@@ -293,6 +294,7 @@ export type Database = {
             | null
           outreach_body?: string | null
           outreach_generated_at?: string | null
+          outreach_send_lock_at?: string | null
           outreach_sent_at?: string | null
           outreach_subject?: string | null
           phone?: string | null
@@ -330,6 +332,7 @@ export type Database = {
             | null
           outreach_body?: string | null
           outreach_generated_at?: string | null
+          outreach_send_lock_at?: string | null
           outreach_sent_at?: string | null
           outreach_subject?: string | null
           phone?: string | null
