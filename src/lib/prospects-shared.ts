@@ -199,7 +199,7 @@ export const AREAS: string[] = [
   "Neuilly-sur-Seine",
 ];
 
-export const MAX_RESULTS_PER_SEARCH = 15;
+export const MAX_RESULTS_PER_SEARCH = 50;
 
 export const DEFAULT_RADIUS_KM = 10;
 export const MIN_RADIUS_KM = 1;

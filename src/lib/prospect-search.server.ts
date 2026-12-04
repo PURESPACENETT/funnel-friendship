@@ -9,6 +9,11 @@ import { METROPOLITAN_DEPARTMENTS, postalCodeInDepartment } from "./prospect-geo
 
 const GATEWAY_URL = "https://connector-gateway.lovable.dev/google_maps";
 
+// Google Places API (New) never returns more than 20 places per page, so a
+// search of MAX_RESULTS_PER_SEARCH results is read page by page with a token.
+const API_PAGE_SIZE = 20;
+const MAX_PAGES = Math.ceil(MAX_RESULTS_PER_SEARCH / API_PAGE_SIZE);
+
 // Le Pré-Saint-Gervais — home base, used when a town cannot be located.
 const HOME = { latitude: 48.8869, longitude: 2.4064 };
 
@@ -104,22 +109,35 @@ export async function geocodeArea(
   }
 }
 
-/** Searches real local businesses through the Google Maps connector gateway. */
-export async function searchLocalBusinesses(
-  sector: string,
-  area: string,
-  radiusKm: number = DEFAULT_RADIUS_KM,
+/**
+ * Keeps only the places that really belong to the searched area. A department
+ * search is checked on the returned postal code; a city search is checked on
+ * the distance to the town centre, because locationBias is a hint, not a limit.
+ */
+export function placeMatchesArea(
+  place: PlaceResult,
+  center: Point,
+  radiusKm: number,
   departmentCode?: string,
-): Promise<{ prospects: FoundProspect[]; center: { latitude: number; longitude: number } }> {
-  const { lovableKey, mapsKey } = mapsKeys();
+): boolean {
+  if (departmentCode) {
+    return postalCodeInDepartment(parseAddress(place.formattedAddress).postalCode, departmentCode);
+  }
+  const lat = place.location?.latitude;
+  const lng = place.location?.longitude;
+  if (typeof lat !== "number" || typeof lng !== "number") return true;
+  return distanceKm(center, { latitude: lat, longitude: lng }) <= radiusKm;
+}
 
-  const sectorEntry = SECTORS.find((s) => s.value === sector);
-  const phrase = sectorEntry ? sectorEntry.query : sector;
-  const department = METROPOLITAN_DEPARTMENTS.find((entry) => entry.code === departmentCode);
-  if (departmentCode && !department) throw new Error("Département métropolitain inconnu.");
-  const searchArea = department ? `département ${department.nom}` : area;
-  const textQuery = `${phrase} ${department ? "dans le" : "à"} ${searchArea}, France`;
-  const center = await geocodeArea(searchArea);
+/** Reads one page of Places text-search results plus the token for the next one. */
+async function searchPlacesPage(
+  textQuery: string,
+  center: Point,
+  radiusKm: number,
+  useBias: boolean,
+  pageToken?: string,
+): Promise<{ places: PlaceResult[]; nextPageToken: string | null }> {
+  const { lovableKey, mapsKey } = mapsKeys();
 
   const response = await fetch(`${GATEWAY_URL}/places/v1/places:searchText`, {
     method: "POST",
@@ -136,17 +154,18 @@ export async function searchLocalBusinesses(
         "places.rating",
         "places.userRatingCount",
         "places.location",
+        "nextPageToken",
       ].join(","),
     },
     body: JSON.stringify({
       textQuery,
       languageCode: "fr",
       regionCode: "FR",
-      pageSize: MAX_RESULTS_PER_SEARCH,
-      ...(!department ? { locationBias: {
-        circle: { center, radius: Math.round(radiusKm * 1000) },
-      } } : {}),
-
+      pageSize: Math.min(API_PAGE_SIZE, MAX_RESULTS_PER_SEARCH),
+      ...(pageToken ? { pageToken } : {}),
+      ...(useBias
+        ? { locationBias: { circle: { center, radius: Math.round(radiusKm * 1000) } } }
+        : {}),
     }),
   });
 
@@ -164,49 +183,84 @@ export async function searchLocalBusinesses(
     throw new Error(`La recherche a échoué (${response.status}).`);
   }
 
-  const payload = (await response.json()) as { places?: PlaceResult[] };
-  const places = payload.places ?? [];
+  const payload = (await response.json()) as {
+    places?: PlaceResult[];
+    nextPageToken?: string;
+  };
+  return { places: payload.places ?? [], nextPageToken: payload.nextPageToken ?? null };
+}
 
-  const prospects = places
-    .filter((p) => p.id && p.displayName?.text)
-    .filter((p) => {
-      if (department) return postalCodeInDepartment(parseAddress(p.formattedAddress).postalCode, department.code);
-      // locationBias is a hint, not a limit — enforce the chosen radius here.
-      const lat = p.location?.latitude;
-      const lng = p.location?.longitude;
-      if (typeof lat !== "number" || typeof lng !== "number") return true;
-      return distanceKm(center, { latitude: lat, longitude: lng }) <= radiusKm;
-    })
-    .slice(0, MAX_RESULTS_PER_SEARCH)
+/** Searches real local businesses through the Google Maps connector gateway. */
+export async function searchLocalBusinesses(
+  sector: string,
+  area: string,
+  radiusKm: number = DEFAULT_RADIUS_KM,
+  departmentCode?: string,
+): Promise<{ prospects: FoundProspect[]; center: { latitude: number; longitude: number } }> {
+  const sectorEntry = SECTORS.find((s) => s.value === sector);
+  const phrase = sectorEntry ? sectorEntry.query : sector;
+  const department = METROPOLITAN_DEPARTMENTS.find((entry) => entry.code === departmentCode);
+  if (departmentCode && !department) throw new Error("Département métropolitain inconnu.");
+  const searchArea = department ? `département ${department.nom}` : area;
+  const textQuery = `${phrase} ${department ? "dans le" : "à"} ${searchArea}, France`;
+  const center = await geocodeArea(searchArea);
 
-    .map((p) => {
-      const parsed = parseAddress(p.formattedAddress);
-      const entry = {
-        external_id: p.id as string,
-        company_name: p.displayName?.text as string,
+  // Google returns at most 20 places per page: keep asking for pages until the
+  // wanted number of companies in the area is reached or the pages run out.
+  const kept: PlaceResult[] = [];
+  const seen = new Set<string>();
+  let pageToken: string | undefined;
+
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const { places, nextPageToken } = await searchPlacesPage(
+      textQuery,
+      center,
+      radiusKm,
+      !department,
+      pageToken,
+    );
+
+    for (const place of places) {
+      if (!place.id || !place.displayName?.text) continue;
+      if (seen.has(place.id)) continue;
+      if (!placeMatchesArea(place, center, radiusKm, department?.code)) continue;
+      seen.add(place.id);
+      kept.push(place);
+      if (kept.length >= MAX_RESULTS_PER_SEARCH) break;
+    }
+
+    if (kept.length >= MAX_RESULTS_PER_SEARCH || !nextPageToken) break;
+    pageToken = nextPageToken;
+  }
+
+  const prospects = kept.map((p) => {
+    const parsed = parseAddress(p.formattedAddress);
+    const entry = {
+      external_id: p.id as string,
+      company_name: p.displayName?.text as string,
+      sector,
+      address: p.formattedAddress ?? null,
+      city: parsed.city,
+      postal_code: parsed.postalCode,
+      website: p.websiteUri ?? null,
+      phone: p.nationalPhoneNumber ?? null,
+      rating: typeof p.rating === "number" ? Number(p.rating.toFixed(1)) : null,
+      reviews_count: p.userRatingCount ?? null,
+      latitude: typeof p.location?.latitude === "number" ? p.location.latitude : null,
+      longitude: typeof p.location?.longitude === "number" ? p.location.longitude : null,
+    };
+    return {
+      ...entry,
+      score: scoreProspect({
+        postalCode: entry.postal_code,
+        website: entry.website,
+        phone: entry.phone,
+        email: null,
+        reviewsCount: entry.reviews_count,
         sector,
-        address: p.formattedAddress ?? null,
-        city: parsed.city,
-        postal_code: parsed.postalCode,
-        website: p.websiteUri ?? null,
-        phone: p.nationalPhoneNumber ?? null,
-        rating: typeof p.rating === "number" ? Number(p.rating.toFixed(1)) : null,
-        reviews_count: p.userRatingCount ?? null,
-        latitude: typeof p.location?.latitude === "number" ? p.location.latitude : null,
-        longitude: typeof p.location?.longitude === "number" ? p.location.longitude : null,
-      };
-      return {
-        ...entry,
-        score: scoreProspect({
-          postalCode: entry.postal_code,
-          website: entry.website,
-          phone: entry.phone,
-          email: null,
-          reviewsCount: entry.reviews_count,
-          sector,
-        }),
-      };
-    });
+      }),
+    };
+  });
 
   return { prospects, center };
 }

@@ -49,6 +49,7 @@ import {
   AREAS,
   DEFAULT_RADIUS_KM,
   MAX_RADIUS_KM,
+  MAX_RESULTS_PER_SEARCH,
   MIN_RADIUS_KM,
   PROSPECT_STATUSES,
   SECTORS,
@@ -504,8 +505,8 @@ function ProspectingPage() {
               Lancer la recherche
             </Button>
             <p className="text-xs text-muted-foreground">
-              Jusqu'à 15 entreprises par recherche, doublons ignorés. Les premières entreprises
-              trouvées reçoivent automatiquement un message prêt à relire.
+              Jusqu'à {MAX_RESULTS_PER_SEARCH} entreprises par recherche, doublons ignorés. Les
+              premières entreprises trouvées reçoivent automatiquement un message prêt à relire.
             </p>
           </CardContent>
         </Card>
