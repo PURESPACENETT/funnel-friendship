@@ -5,6 +5,7 @@ import {
   scoreProspect,
   SECTORS,
 } from "./prospects-shared";
+import { METROPOLITAN_DEPARTMENTS, postalCodeInDepartment } from "./prospect-geography";
 
 const GATEWAY_URL = "https://connector-gateway.lovable.dev/google_maps";
 
@@ -108,13 +109,17 @@ export async function searchLocalBusinesses(
   sector: string,
   area: string,
   radiusKm: number = DEFAULT_RADIUS_KM,
+  departmentCode?: string,
 ): Promise<{ prospects: FoundProspect[]; center: { latitude: number; longitude: number } }> {
   const { lovableKey, mapsKey } = mapsKeys();
 
   const sectorEntry = SECTORS.find((s) => s.value === sector);
   const phrase = sectorEntry ? sectorEntry.query : sector;
-  const textQuery = `${phrase} à ${area}, France`;
-  const center = await geocodeArea(area);
+  const department = METROPOLITAN_DEPARTMENTS.find((entry) => entry.code === departmentCode);
+  if (departmentCode && !department) throw new Error("Département métropolitain inconnu.");
+  const searchArea = department ? `département ${department.nom}` : area;
+  const textQuery = `${phrase} ${department ? "dans le" : "à"} ${searchArea}, France`;
+  const center = await geocodeArea(searchArea);
 
   const response = await fetch(`${GATEWAY_URL}/places/v1/places:searchText`, {
     method: "POST",
@@ -138,9 +143,9 @@ export async function searchLocalBusinesses(
       languageCode: "fr",
       regionCode: "FR",
       pageSize: MAX_RESULTS_PER_SEARCH,
-      locationBias: {
+      ...(!department ? { locationBias: {
         circle: { center, radius: Math.round(radiusKm * 1000) },
-      },
+      } } : {}),
 
     }),
   });
@@ -165,6 +170,7 @@ export async function searchLocalBusinesses(
   const prospects = places
     .filter((p) => p.id && p.displayName?.text)
     .filter((p) => {
+      if (department) return postalCodeInDepartment(parseAddress(p.formattedAddress).postalCode, department.code);
       // locationBias is a hint, not a limit — enforce the chosen radius here.
       const lat = p.location?.latitude;
       const lng = p.location?.longitude;

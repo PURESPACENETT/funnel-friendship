@@ -168,6 +168,7 @@ export const searchProspects = createServerFn({ method: "POST" })
       data.sector,
       data.area,
       data.radiusKm,
+      data.departmentCode,
     );
 
     let created = 0;

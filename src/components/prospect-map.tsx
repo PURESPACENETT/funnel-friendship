@@ -14,7 +14,7 @@ export interface MapPin {
 interface Props {
   pins: MapPin[];
   center: { latitude: number; longitude: number } | null;
-  radiusKm: number;
+  radiusKm: number | null;
   onSelect: (id: string) => void;
 }
 
@@ -143,6 +143,7 @@ export default function ProspectMap({ pins, center, radiusKm, onSelect }: Props)
         lat: fallbackCenter.latitude,
         lng: fallbackCenter.longitude,
       };
+      if (radiusKm !== null) {
       circleRef.current = new maps.Circle({
         map,
         center: centerPoint,
@@ -159,6 +160,11 @@ export default function ProspectMap({ pins, center, radiusKm, onSelect }: Props)
       const lngSpan = radiusKm / (111 * Math.max(0.2, Math.cos((centerPoint.lat * Math.PI) / 180)));
       bounds.extend({ lat: centerPoint.lat + latSpan, lng: centerPoint.lng + lngSpan });
       bounds.extend({ lat: centerPoint.lat - latSpan, lng: centerPoint.lng - lngSpan });
+      } else if (!pins.length) {
+        map.setCenter(centerPoint);
+        map.setZoom(8);
+        return;
+      }
 
       map.fitBounds(bounds, 32);
     } catch (error) {

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import nafSectors from "./naf-sectors.json";
+import { METROPOLITAN_DEPARTMENTS } from "./prospect-geography";
 
 export interface Option {
   value: string;
@@ -207,6 +208,7 @@ export const prospectSearchSchema = z.object({
   sector: z.string().trim().min(2).max(60),
   area: z.string().trim().min(2).max(80),
   radiusKm: z.number().int().min(MIN_RADIUS_KM).max(MAX_RADIUS_KM).default(DEFAULT_RADIUS_KM),
+  departmentCode: z.string().refine((code) => METROPOLITAN_DEPARTMENTS.some((department) => department.code === code), "Département métropolitain inconnu").optional(),
 });
 
 

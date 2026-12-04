@@ -1,5 +1,10 @@
 # Roadmap
 
+## Export et recherche nationale
+- [x] Exporter les listes métier en CSV et vérifier le téléchargement (point-virgule et virgule, coordonnées et refus de contact conservés).
+- [x] Rechercher par ville ou département dans les 96 départements métropolitains (test en Gironde : 15 prospects enregistrés, aucun email envoyé).
+- [ ] Confirmer le format exact Prolead Market (modèle d’import demandé au gérant).
+
 ## Listes de prospects par métier
 - [x] Tester une recherche réelle depuis l’espace connecté (agences immobilières à Pantin, 14 résultats déjà connus, aucun email envoyé).
 - [x] Afficher les listes distinctes par métier et vérifier leur conservation après rechargement et leur séparation dans la recherche et le CRM.

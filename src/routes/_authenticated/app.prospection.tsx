@@ -59,6 +59,7 @@ import {
 import { cn } from "@/lib/utils";
 import { ProspectCrm } from "@/components/prospect-crm";
 import { ProspectSectorLists } from "@/components/prospect-sector-lists";
+import { METROPOLITAN_DEPARTMENTS } from "@/lib/prospect-geography";
 
 const ProspectMap = lazy(() => import("@/components/prospect-map"));
 
@@ -99,6 +100,7 @@ interface ProspectRow {
   contact_title: string | null;
   contact_linkedin: string | null;
   found_emails: string[] | null;
+  do_not_contact: boolean;
 }
 
 interface OutreachProposal {
@@ -134,6 +136,12 @@ function ProspectingPage() {
   const [sectorList, setSectorList] = useState("tous");
   const matchingSectors = useMemo(() => filterSectors(sectorTerm), [sectorTerm]);
   const [area, setArea] = useState(AREAS[0] ?? "Pantin");
+  const [geographyMode, setGeographyMode] = useState<"ville" | "departement">("ville");
+  const [departmentCode, setDepartmentCode] = useState("93");
+  const [departmentTerm, setDepartmentTerm] = useState("");
+  const department = METROPOLITAN_DEPARTMENTS.find((entry) => entry.code === departmentCode);
+  const normalizeArea = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const matchingDepartments = METROPOLITAN_DEPARTMENTS.filter((entry) => normalizeArea(`${entry.code} ${entry.nom}`).includes(normalizeArea(departmentTerm.trim())));
   const [radiusKm, setRadiusKm] = useState(DEFAULT_RADIUS_KM);
   const [filter, setFilter] = useState("tous");
   const [term, setTerm] = useState("");
@@ -246,7 +254,12 @@ function ProspectingPage() {
   };
 
   const searchMutation = useMutation({
-    mutationFn: async () => ({ ...await runSearch({ data: { sector, area, radiusKm } }), searchedSector: sector }),
+    mutationFn: async () => ({ ...await runSearch({ data: {
+      sector,
+      area: geographyMode === "departement" && department ? `${department.code} — ${department.nom}` : area,
+      radiusKm,
+      ...(geographyMode === "departement" ? { departmentCode } : {}),
+    } }), searchedSector: sector }),
     onSuccess: (result) => {
       setCenter(result.center);
       setSectorList(result.searchedSector);
@@ -430,23 +443,35 @@ function ProspectingPage() {
                 </Select>
               </div>
               <div className="space-y-1.5">
-                <Label>Ville</Label>
-                <Select value={area} onValueChange={setArea}>
-                  <SelectTrigger>
+                <Label>Zone de recherche</Label>
+                <Select value={geographyMode} onValueChange={(value) => { if (value === "ville" || value === "departement") setGeographyMode(value); }}>
+                  <SelectTrigger aria-label="Zone de recherche">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {AREAS.map((a) => (
-                      <SelectItem key={a} value={a}>
-                        {a}
-                      </SelectItem>
-                    ))}
+                    <SelectItem value="ville">Ville / code postal</SelectItem>
+                    <SelectItem value="departement">Département métropolitain</SelectItem>
                   </SelectContent>
                 </Select>
+                {geographyMode === "ville" ? <>
+                  <Label htmlFor="search-city">Ville ou code postal</Label>
+                  <Input id="search-city" list="priority-cities" value={area} onChange={(event) => setArea(event.target.value)} placeholder="Lyon, Bordeaux, 59000…" />
+                  <datalist id="priority-cities">{AREAS.map((city) => <option key={city} value={city} />)}</datalist>
+                </> : <>
+                  <Label htmlFor="department-search">Département</Label>
+                  <Input id="department-search" value={departmentTerm} onChange={(event) => setDepartmentTerm(event.target.value)} placeholder="Numéro ou nom du département" />
+                  <Select value={departmentCode} onValueChange={setDepartmentCode}>
+                    <SelectTrigger aria-label="Département" className="h-auto min-h-9 w-full [&>span]:whitespace-normal"><SelectValue>{department ? `${department.code} — ${department.nom}` : "Choisir un département"}</SelectValue></SelectTrigger>
+                    <SelectContent className="max-w-[calc(100vw-2rem)]">
+                      {matchingDepartments.map((entry) => <SelectItem key={entry.code} value={entry.code}>{entry.code} — {entry.nom}</SelectItem>)}
+                      {!matchingDepartments.length && <p className="p-2 text-sm text-muted-foreground">Aucun département trouvé</p>}
+                    </SelectContent>
+                  </Select>
+                </>}
               </div>
             </div>
 
-            <div className="space-y-2">
+            {geographyMode === "ville" && <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <Label>Rayon autour de la ville</Label>
                 <span className="text-sm font-500">{radiusKm} km</span>
@@ -458,11 +483,11 @@ function ProspectingPage() {
                 step={1}
                 onValueChange={(value) => setRadiusKm(value[0] ?? DEFAULT_RADIUS_KM)}
               />
-            </div>
+            </div>}
 
             <Button
               onClick={() => searchMutation.mutate()}
-              disabled={searchMutation.isPending}
+              disabled={searchMutation.isPending || (geographyMode === "ville" && area.trim().length < 2)}
               className="w-full"
             >
               {searchMutation.isPending ? (
@@ -521,7 +546,7 @@ function ProspectingPage() {
               <ProspectMap
                 pins={pins}
                 center={mapCenter}
-                radiusKm={radiusKm}
+                radiusKm={geographyMode === "departement" ? null : radiusKm}
                 onSelect={selectById}
               />
             </Suspense>

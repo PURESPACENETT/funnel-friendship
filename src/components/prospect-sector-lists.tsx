@@ -1,16 +1,23 @@
 import { useMemo, useState } from "react";
-import { FolderOpen } from "lucide-react";
+import { Download, FolderOpen } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { deliverFile } from "@/lib/download-file";
+import { exportFilename, exportProspectsCsv, type ExportProspect } from "@/lib/prospect-export";
+import { matchesProspectSector } from "@/lib/prospects-shared";
+import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { groupProspectsBySector, labelOf, SECTORS } from "@/lib/prospects-shared";
 
 export function ProspectSectorLists({ prospects, value, onChange }: {
-  prospects: Array<{ sector: string | null }>;
+  prospects: ExportProspect[];
   value: string;
   onChange: (value: string) => void;
 }) {
   const [term, setTerm] = useState("");
+  const [separator, setSeparator] = useState<"," | ";">(";");
+  const exportRows = prospects.filter((prospect) => matchesProspectSector(prospect.sector, value));
   const lists = useMemo(() => groupProspectsBySector(prospects), [prospects]);
   const normalize = (text: string) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("fr");
   const visible = lists.filter((list) => normalize(list.label).includes(normalize(term.trim())));
@@ -38,6 +45,19 @@ export function ProspectSectorLists({ prospects, value, onChange }: {
             </SelectContent>
           </Select>
         </div>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <Select value={separator} onValueChange={(next) => { if (next === "," || next === ";") setSeparator(next); }}>
+          <SelectTrigger aria-label="Format CSV" className="w-48"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value=";">CSV — point-virgule</SelectItem>
+            <SelectItem value=",">CSV — virgule</SelectItem>
+          </SelectContent>
+        </Select>
+        <Button variant="outline" disabled={!exportRows.length} onClick={() => {
+          const blob = new Blob([exportProspectsCsv(exportRows, separator)], { type: "text/csv;charset=utf-8" });
+          void deliverFile(blob, exportFilename(value === "tous" ? "tous-les-metiers" : selected?.label ?? selectedLabel)).catch(() => toast.error("Le téléchargement a échoué. Réessayez."));
+        }}><Download className="size-4" />Exporter la liste ({exportRows.length})</Button>
       </div>
     </section>
   );
