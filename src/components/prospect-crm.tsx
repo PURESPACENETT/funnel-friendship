@@ -43,6 +43,7 @@ import {
   updateProspectOpportunityType,
 } from "@/lib/prospect-crm.functions";
 import { updateProspectStatus } from "@/lib/prospects.functions";
+import { listKpis, matchesProspectCity } from "@/lib/prospect-list-filters";
 
 type Prospect = {
   id: string;
@@ -108,7 +109,7 @@ function isToday(value: string | null) {
   return parisDate.format(new Date(value)) === parisDate.format(new Date());
 }
 
-export function ProspectCrm({ sectorFilter = "tous" }: { sectorFilter?: string }) {
+export function ProspectCrm({ sectorFilter = "tous", cityFilter = "tous" }: { sectorFilter?: string; cityFilter?: string }) {
   const queryClient = useQueryClient();
   const fetchCrm = useServerFn(listProspectCrm);
   const fetchDetail = useServerFn(getProspectCrmDetail);
@@ -140,15 +141,18 @@ export function ProspectCrm({ sectorFilter = "tous" }: { sectorFilter?: string }
   const [lossReason, setLossReasonValue] = useState("");
 
   const prospects = (data?.prospects ?? []) as Prospect[];
-  const tasks = (data?.tasks ?? []) as Task[];
+  const cohort = prospects.filter((p) => matchesProspectSector(p.sector, sectorFilter) && matchesProspectCity(p.city, cityFilter));
+  const cohortIds = new Set(cohort.map((p) => p.id));
+  const tasks = ((data?.tasks ?? []) as Task[]).filter((task) => cohortIds.has(task.prospect_id));
   const activities = (data?.activities ?? []) as Activity[];
-  const kpis = data?.kpis;
+  const kpis = listKpis(cohort);
 
   const filtered = useMemo(() => {
     const needle = search.trim().toLowerCase();
     const score = Number(minScore);
     return prospects.filter((p) => {
       if (!matchesProspectSector(p.sector, sectorFilter)) return false;
+      if (!matchesProspectCity(p.city, cityFilter)) return false;
       if (statusFilter !== "tous" && p.status !== statusFilter) return false;
       if (opportunityFilter !== "tous" && p.opportunity_type !== opportunityFilter) return false;
       if ((p.score ?? 0) < score) return false;
@@ -164,7 +168,7 @@ export function ProspectCrm({ sectorFilter = "tous" }: { sectorFilter?: string }
       }
       return true;
     });
-  }, [prospects, statusFilter, opportunityFilter, minScore, emailFilter, search, sectorFilter]);
+  }, [prospects, statusFilter, opportunityFilter, minScore, emailFilter, search, sectorFilter, cityFilter]);
 
   const dueTasks = tasks.filter((task) => !task.completed_at && (isToday(task.due_at) || isOverdue(task.due_at, task.completed_at)));
   const overdueTasks = dueTasks.filter((task) => isOverdue(task.due_at, task.completed_at));

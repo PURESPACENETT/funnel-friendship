@@ -59,6 +59,7 @@ import {
 import { cn } from "@/lib/utils";
 import { ProspectCrm } from "@/components/prospect-crm";
 import { ProspectSectorLists } from "@/components/prospect-sector-lists";
+import { matchesProspectCity } from "@/lib/prospect-list-filters";
 import { METROPOLITAN_DEPARTMENTS } from "@/lib/prospect-geography";
 
 const ProspectMap = lazy(() => import("@/components/prospect-map"));
@@ -134,6 +135,7 @@ function ProspectingPage() {
   const [sector, setSector] = useState(SECTORS[0]?.value ?? "entreprise_nettoyage");
   const [sectorTerm, setSectorTerm] = useState("");
   const [sectorList, setSectorList] = useState("tous");
+  const [cityList, setCityList] = useState("tous");
   const matchingSectors = useMemo(() => filterSectors(sectorTerm), [sectorTerm]);
   const [area, setArea] = useState(AREAS[0] ?? "Pantin");
   const [geographyMode, setGeographyMode] = useState<"ville" | "departement">("ville");
@@ -182,6 +184,7 @@ function ProspectingPage() {
     const needle = term.trim().toLowerCase();
     return prospects.filter((p) => {
       if (!matchesProspectSector(p.sector, sectorList)) return false;
+      if (!matchesProspectCity(p.city, cityList)) return false;
       const matchStatus = filter === "tous" || p.status === filter;
       const matchTerm =
         !needle ||
@@ -190,7 +193,7 @@ function ProspectingPage() {
           .some((field) => String(field).toLowerCase().includes(needle));
       return matchStatus && matchTerm;
     });
-  }, [prospects, filter, term, sectorList]);
+  }, [prospects, filter, term, sectorList, cityList]);
 
   const pins = useMemo(
     () =>
@@ -263,6 +266,7 @@ function ProspectingPage() {
     onSuccess: (result) => {
       setCenter(result.center);
       setSectorList(result.searchedSector);
+      setCityList("tous");
       setFilter("tous");
       setTerm("");
       toast.success(
@@ -283,6 +287,7 @@ function ProspectingPage() {
       toast.success(`${result.created} entreprise(s) importée(s).`);
       setImportText("");
       setSectorList(result.importedSector);
+      setCityList("tous");
       setFilter("tous");
       setTerm("");
       void refresh();
@@ -412,10 +417,10 @@ function ProspectingPage() {
         </Button>
       </div>
 
-      <ProspectSectorLists prospects={prospects} value={sectorList} onChange={(value) => { setSectorList(value); setSelectedId(null); }} />
+      <ProspectSectorLists prospects={prospects} value={sectorList} city={cityList} onCityChange={(value) => { setCityList(value); setSelectedId(null); }} onChange={(value) => { setSectorList(value); setCityList("tous"); setSelectedId(null); }} />
 
       {workspace === "crm" ? (
-        <ProspectCrm sectorFilter={sectorList} />
+        <ProspectCrm sectorFilter={sectorList} cityFilter={cityList} />
       ) : (
         <div className="space-y-6">
           <div className="grid gap-4 lg:grid-cols-2">

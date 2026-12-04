@@ -1,4 +1,17 @@
 import { labelOf, PROSPECT_STATUSES, SECTORS } from "./prospects-shared";
+import { cityKey } from "./prospect-list-filters";
+
+export type ExportGrouping = "metier" | "ville" | "metier_ville";
+
+export function sortProspectsForExport(prospects: ExportProspect[], grouping: ExportGrouping) {
+  const sectorLabel = (p: ExportProspect) => labelOf(SECTORS, p.sector);
+  const compare = (a: string, b: string) => a.localeCompare(b, "fr");
+  return [...prospects].sort((a, b) => {
+    const sector = compare(sectorLabel(a), sectorLabel(b));
+    const city = compare(cityKey(a.city), cityKey(b.city));
+    return (grouping === "ville" ? city : grouping === "metier_ville" ? sector || city : sector) || compare(a.company_name, b.company_name) || compare(a.id, b.id);
+  });
+}
 
 export interface ExportProspect {
   id: string;

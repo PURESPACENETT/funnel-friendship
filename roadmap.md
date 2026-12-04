@@ -1,5 +1,9 @@
 # Roadmap
 
+## Classement des exports
+- [x] Filtrer les listes par métier, ville ou combinaison des deux et trier les exports selon le classement choisi.
+- [x] Vérifier les fichiers téléchargés et la cohérence des listes affichées (Pantin : 39, agences : 38, agences à Pantin : 6).
+
 ## Export et recherche nationale
 - [x] Exporter les listes métier en CSV et vérifier le téléchargement (point-virgule et virgule, coordonnées et refus de contact conservés).
 - [x] Rechercher par ville ou département dans les 96 départements métropolitains (test en Gironde : 15 prospects enregistrés, aucun email envoyé).

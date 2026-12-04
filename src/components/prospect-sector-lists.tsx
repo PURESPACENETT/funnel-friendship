@@ -2,7 +2,8 @@ import { useMemo, useState } from "react";
 import { Download, FolderOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { deliverFile } from "@/lib/download-file";
-import { exportFilename, exportProspectsCsv, type ExportProspect } from "@/lib/prospect-export";
+import { exportFilename, exportProspectsCsv, sortProspectsForExport, type ExportGrouping, type ExportProspect } from "@/lib/prospect-export";
+import { groupProspectsByCity, matchesProspectCity } from "@/lib/prospect-list-filters";
 import { matchesProspectSector } from "@/lib/prospects-shared";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
@@ -10,22 +11,27 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { groupProspectsBySector, labelOf, SECTORS } from "@/lib/prospects-shared";
 
-export function ProspectSectorLists({ prospects, value, onChange }: {
+export function ProspectSectorLists({ prospects, value, onChange, city, onCityChange }: {
   prospects: ExportProspect[];
   value: string;
   onChange: (value: string) => void;
+  city: string;
+  onCityChange: (value: string) => void;
 }) {
   const [term, setTerm] = useState("");
   const [separator, setSeparator] = useState<"," | ";">(";");
-  const exportRows = prospects.filter((prospect) => matchesProspectSector(prospect.sector, value));
-  const lists = useMemo(() => groupProspectsBySector(prospects), [prospects]);
+  const [grouping, setGrouping] = useState<ExportGrouping>("metier_ville");
+  const exportRows = prospects.filter((prospect) => matchesProspectSector(prospect.sector, value) && matchesProspectCity(prospect.city, city));
+  const cities = groupProspectsByCity(prospects.filter((prospect) => matchesProspectSector(prospect.sector, value)));
+  const selectedCity = groupProspectsByCity(prospects).find((entry) => entry.value === city);
+  const lists = useMemo(() => groupProspectsBySector(prospects.filter((p) => matchesProspectCity(p.city, city))), [prospects, city]);
   const normalize = (text: string) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("fr");
   const visible = lists.filter((list) => normalize(list.label).includes(normalize(term.trim())));
   const selected = lists.find((list) => list.value === value);
   const selectedLabel = value === "sans_metier" ? "Métier non renseigné" : labelOf(SECTORS, value);
   return (
-    <section className="space-y-3 border-y border-border py-4" aria-label="Listes de prospects par métier">
-      <h2 className="flex items-center gap-2 text-base font-600"><FolderOpen className="size-4" />Listes enregistrées par métier</h2>
+    <section className="space-y-3 border-y border-border py-4" aria-label="Listes de prospects par métier et ville">
+      <h2 className="flex items-center gap-2 text-base font-600"><FolderOpen className="size-4" />Listes par métier et ville</h2>
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="space-y-1.5">
           <Label htmlFor="list-search">Rechercher une liste</Label>
@@ -35,13 +41,37 @@ export function ProspectSectorLists({ prospects, value, onChange }: {
           <Label>Liste de prospects</Label>
           <Select value={value} onValueChange={onChange}>
             <SelectTrigger aria-label="Liste de prospects" className="h-auto min-h-9 w-full [&>span]:min-w-0 [&>span]:whitespace-normal [&>span]:text-left">
-              <SelectValue>{value === "tous" ? `Tous les métiers (${prospects.length})` : `${selected?.label ?? selectedLabel} (${selected?.prospects.length ?? 0})`}</SelectValue>
+              <SelectValue>{value === "tous" ? `Tous les métiers (${exportRows.length})` : `${selected?.label ?? selectedLabel} (${selected?.prospects.length ?? 0})`}</SelectValue>
             </SelectTrigger>
             <SelectContent className="max-w-[calc(100vw-2rem)]">
-              <SelectItem value="tous">Tous les métiers ({prospects.length})</SelectItem>
+              <SelectItem value="tous">Tous les métiers ({prospects.filter((p) => matchesProspectCity(p.city, city)).length})</SelectItem>
               {value !== "tous" && !selected && <SelectItem value={value} className="whitespace-normal break-words">{selectedLabel} (0)</SelectItem>}
               {visible.map((list) => <SelectItem key={list.value} value={list.value} className="whitespace-normal break-words">{list.label} ({list.prospects.length})</SelectItem>)}
               {!visible.length && <p className="p-2 text-sm text-muted-foreground">Aucune liste trouvée</p>}
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div className="space-y-1.5">
+          <Label>Ville de la liste</Label>
+          <Select value={city} onValueChange={onCityChange}>
+            <SelectTrigger aria-label="Ville de la liste" className="h-auto min-h-9 w-full [&>span]:whitespace-normal"><SelectValue>{city === "tous" ? "Toutes les villes" : selectedCity?.label ?? "Ville non renseignée"}</SelectValue></SelectTrigger>
+            <SelectContent className="max-w-[calc(100vw-2rem)]">
+              <SelectItem value="tous">Toutes les villes</SelectItem>
+              {city !== "tous" && !cities.some((entry) => entry.value === city) && <SelectItem value={city}>{selectedCity?.label ?? "Ville non renseignée"} (0)</SelectItem>}
+              {cities.map((entry) => <SelectItem key={entry.value} value={entry.value}>{entry.label} ({entry.prospects.length})</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="space-y-1.5">
+          <Label>Classer l’export par</Label>
+          <Select value={grouping} onValueChange={(next) => { if (next === "metier" || next === "ville" || next === "metier_ville") setGrouping(next); }}>
+            <SelectTrigger aria-label="Classer l’export par" className="w-full"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="metier">Métier</SelectItem>
+              <SelectItem value="ville">Ville</SelectItem>
+              <SelectItem value="metier_ville">Métier puis ville</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -55,8 +85,9 @@ export function ProspectSectorLists({ prospects, value, onChange }: {
           </SelectContent>
         </Select>
         <Button variant="outline" disabled={!exportRows.length} onClick={() => {
-          const blob = new Blob([exportProspectsCsv(exportRows, separator)], { type: "text/csv;charset=utf-8" });
-          void deliverFile(blob, exportFilename(value === "tous" ? "tous-les-metiers" : selected?.label ?? selectedLabel)).catch(() => toast.error("Le téléchargement a échoué. Réessayez."));
+          const blob = new Blob([exportProspectsCsv(sortProspectsForExport(exportRows, grouping), separator)], { type: "text/csv;charset=utf-8" });
+          const filename = [value === "tous" ? "tous-les-metiers" : selected?.label ?? selectedLabel, city === "tous" ? "toutes-les-villes" : selectedCity?.label ?? "sans-ville", grouping].join("-");
+          void deliverFile(blob, exportFilename(filename)).catch(() => toast.error("Le téléchargement a échoué. Réessayez."));
         }}><Download className="size-4" />Exporter la liste ({exportRows.length})</Button>
       </div>
     </section>
