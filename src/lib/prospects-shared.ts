@@ -1,4 +1,5 @@
 import { z } from "zod";
+import nafSectors from "./naf-sectors.json";
 
 export interface Option {
   value: string;
@@ -120,7 +121,7 @@ export function defaultOpportunityType(sector: string | null | undefined) {
 }
 
 /** Target segments for subcontracting: other cleaning companies that can delegate jobs. */
-export const SECTORS: Array<Option & { query: string }> = [
+export const SECTORS: Array<Option & { query: string; codes?: string[] }> = [
   { value: "syndic de copropriété", label: "Syndics de copropriété", query: "syndic de copropriété" },
   { value: "cabinet de gestion immobilière", label: "Gestion immobilière", query: "cabinet de gestion immobilière" },
   { value: "bureaux et coworking", label: "Bureaux et coworking", query: "bureaux coworking" },
@@ -135,7 +136,17 @@ export const SECTORS: Array<Option & { query: string }> = [
   { value: "nettoyage_chantier", label: "Nettoyage de chantiers", query: "entreprise nettoyage fin de chantier" },
   { value: "nettoyage_vitres", label: "Nettoyage vitres", query: "entreprise nettoyage vitres" },
   { value: "proprete_services", label: "Prestataires de propreté", query: "prestataire services propreté nettoyage" },
+  ...nafSectors,
 ];
+
+export function filterSectors(term: string) {
+  const normalize = (text: string) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("fr");
+  const words = normalize(term).trim().split(/\s+/).filter(Boolean);
+  return SECTORS.filter((sector) => {
+    const searchable = normalize(`${sector.label} ${sector.codes?.join(" ") ?? ""}`);
+    return words.every((word) => searchable.includes(word));
+  });
+}
 
 /** Priority areas — Seine-Saint-Denis first, then Paris est and the rest of IDF. */
 export const AREAS: string[] = [

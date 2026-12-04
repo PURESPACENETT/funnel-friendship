@@ -8,3 +8,5 @@
 > Commits you push to the connected branch sync back to Lovable and show up in
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
+
+- Keep the imported NAF occupation catalog in a browser-safe data module merged into the shared prospect sectors; stable short IDs let long occupation names pass search validation and resolve to their full search phrase.

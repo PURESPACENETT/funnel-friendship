@@ -51,6 +51,7 @@ import {
   MIN_RADIUS_KM,
   PROSPECT_STATUSES,
   SECTORS,
+  filterSectors,
   labelOf,
   scoreLabel,
 } from "@/lib/prospects-shared";
@@ -65,6 +66,10 @@ export const Route = createFileRoute("/_authenticated/app/prospection")({
       { title: "Prospection — PURE SPACE NETT" },
       { name: "description", content: "Prospection d'entreprises de nettoyage pour développer les contrats de sous-traitance." },
       { name: "robots", content: "noindex" },
+      { property: "og:title", content: "Prospection — PURE SPACE NETT" },
+      { property: "og:description", content: "Recherche d'entreprises et suivi commercial PURE SPACE NETT." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: ProspectingPage,
@@ -122,8 +127,10 @@ function ProspectingPage() {
     queryFn: () => fetchProspects(),
   });
 
-  const [sector, setSector] = useState(SECTORS[0]!.value);
-  const [area, setArea] = useState(AREAS[0]!);
+  const [sector, setSector] = useState(SECTORS[0]?.value ?? "entreprise_nettoyage");
+  const [sectorTerm, setSectorTerm] = useState("");
+  const matchingSectors = useMemo(() => filterSectors(sectorTerm), [sectorTerm]);
+  const [area, setArea] = useState(AREAS[0] ?? "Pantin");
   const [radiusKm, setRadiusKm] = useState(DEFAULT_RADIUS_KM);
   const [filter, setFilter] = useState("tous");
   const [term, setTerm] = useState("");
@@ -386,19 +393,21 @@ function ProspectingPage() {
           <div className="grid gap-4 lg:grid-cols-2">
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Prospecter des entreprises de nettoyage</CardTitle>
+            <CardTitle className="text-base">Rechercher des entreprises</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
-                <Label>Type d'entreprise de nettoyage</Label>
+                <Label htmlFor="sector-search">Métier / activité</Label>
+                <Input id="sector-search" value={sectorTerm} onChange={(event) => setSectorTerm(event.target.value)} placeholder="Métier ou code NAF" />
                 <Select value={sector} onValueChange={setSector}>
-                  <SelectTrigger>
-                    <SelectValue />
+                  <SelectTrigger aria-label="Métier / activité" className="h-auto min-h-9 w-full [&>span]:min-w-0 [&>span]:whitespace-normal [&>span]:text-left">
+                    <SelectValue>{labelOf(SECTORS, sector)}</SelectValue>
                   </SelectTrigger>
-                  <SelectContent>
-                    {SECTORS.map((s) => (
-                      <SelectItem key={s.value} value={s.value}>
+                  <SelectContent className="max-w-[calc(100vw-2rem)]">
+                    {matchingSectors.length === 0 && <div className="p-2 text-sm text-muted-foreground">Aucun métier trouvé</div>}
+                    {matchingSectors.map((s) => (
+                      <SelectItem key={s.value} value={s.value} className="whitespace-normal break-words">
                         {s.label}
                       </SelectItem>
                     ))}

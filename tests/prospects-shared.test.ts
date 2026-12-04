@@ -7,7 +7,31 @@ import {
   prospectPatchSchema,
   prospectSearchSchema,
   scoreProspect,
+  SECTORS,
+  filterSectors,
 } from "@/lib/prospects-shared";
+import nafSectors from "@/lib/naf-sectors.json";
+
+describe("Imported NAF occupations", () => {
+  test("includes all occupations and codes from both spreadsheet classifications", () => {
+    expect(nafSectors).toHaveLength(1235);
+    const codes = new Set(nafSectors.flatMap((sector) => sector.codes));
+    expect([...codes].filter((code) => code.startsWith("2025:"))).toHaveLength(747);
+    expect([...codes].filter((code) => code.startsWith("rev2:"))).toHaveLength(732);
+    expect(new Set(nafSectors.map((sector) => sector.label)).size).toBe(1235);
+    for (const entry of nafSectors) {
+      expect(SECTORS.find((sector) => sector.value === entry.value)?.query).toBe(entry.label);
+      expect(prospectSearchSchema.safeParse({ sector: entry.value, area: "Pantin", radiusKm: 10 }).success).toBe(true);
+    }
+  });
+
+  test("preserves existing search options and searches occupations by name or code", () => {
+    expect(SECTORS.find((sector) => sector.value === "entreprise_nettoyage")?.query).toBe("entreprise de nettoyage");
+    expect(filterSectors("01.11Y").some((sector) => sector.query.includes("Culture de céréales"))).toBe(true);
+    expect(filterSectors("cereales").some((sector) => sector.query.includes("Culture de céréales"))).toBe(true);
+    expect(filterSectors("zzzz-no-occupation")).toHaveLength(0);
+  });
+});
 
 describe("CRM prospect rules", () => {
   test("covers every supported prospect status", () => {
